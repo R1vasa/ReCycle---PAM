@@ -35,7 +35,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.recycle.core.data.model.EducationTip
+import com.example.recycle.core.data.model.DropPoint
+import com.example.recycle.core.util.rememberHasInternetConnection
 import com.example.recycle.feature.auth.SessionState
+import com.example.recycle.feature.droppoint.DropPointListScreen
 import com.example.recycle.feature.education.EducationNavGraph
 import com.example.recycle.feature.education.EducationViewModel
 import com.example.recycle.feature.home.CatalogItemSummary
@@ -50,19 +53,27 @@ import com.example.recycle.ui.theme.TextSecondary
 fun MainScreen(
     session: SessionState.LoggedIn,
     onLogout: () -> Unit,
-    onOpenDropPoints: () -> Unit = {},
+    onDropPointClick: (DropPoint) -> Unit = {},
+    onAddDropPoint: () -> Unit = {},
     educationViewModel: EducationViewModel = viewModel()
 ) {
+    val hasInternetConnection = rememberHasInternetConnection()
+
     // Sinkronisasi data tips saat MainScreen dimuat (setelah user login)
-    LaunchedEffect(Unit) {
-        educationViewModel.loadTips()
+    LaunchedEffect(hasInternetConnection) {
+        if (hasInternetConnection) {
+            educationViewModel.loadTips()
+        }
     }
 
     MainScreenContent(
         session = session,
         educationTips = educationViewModel.featuredTips.ifEmpty { educationViewModel.allTips.take(5) },
         onLogout = onLogout,
-        onOpenDropPoints = onOpenDropPoints,
+        onDropPointClick = onDropPointClick,
+        onAddDropPoint = onAddDropPoint,
+        isOffline = !hasInternetConnection,
+        onRetry = educationViewModel::loadTips,
         educationViewModel = educationViewModel
     )
 }
@@ -72,7 +83,10 @@ private fun MainScreenContent(
     session: SessionState.LoggedIn,
     educationTips: List<EducationTip>,
     onLogout: () -> Unit,
-    onOpenDropPoints: () -> Unit = {},
+    onDropPointClick: (DropPoint) -> Unit = {},
+    onAddDropPoint: () -> Unit = {},
+    isOffline: Boolean = false,
+    onRetry: () -> Unit = {},
     educationViewModel: EducationViewModel = viewModel()
 ) {
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
@@ -137,8 +151,8 @@ private fun MainScreenContent(
 
                     // 3. Tab Lokasi (Direktori Bank Sampah)
                     NavigationBarItem(
-                        selected = false,
-                        onClick = onOpenDropPoints,
+                        selected = selectedTab == 2 && !isViewingEducation,
+                        onClick = { selectedTab = 2 },
                         icon = { Icon(Icons.Outlined.LocationOn, contentDescription = "Lokasi") },
                         label = { Text("Lokasi") },
                         colors = navColors
@@ -186,12 +200,14 @@ private fun MainScreenContent(
                         userInitials = userInitials,
                         educationTips = educationTips,
                         catalogItems = sampleCatalog,
+                        isOffline = isOffline,
+                        onRetry = onRetry,
                         onNotificationClick = { /* Notifikasi */ },
                         onAjukanJemputClick = {
                             selectedTab = 1
                         },
                         onPricesClick = { /* Scroll ke katalog atau buka katalog */ },
-                        onLocationClick = onOpenDropPoints,
+                        onLocationClick = { selectedTab = 2 },
                         onEducationClick = {
                             educationInitialArticleId = null
                             isViewingEducation = true
@@ -243,6 +259,13 @@ private fun MainScreenContent(
                         )
                     }
                 }
+
+                2 -> DropPointListScreen(
+                    isPengelola = session.isPengelola,
+                    onDropPointClick = onDropPointClick,
+                    onNavigateToAdd = onAddDropPoint,
+                    modifier = Modifier.padding(innerPadding)
+                )
 
                 3 -> {
                     Column(

@@ -19,7 +19,6 @@ import com.example.recycle.feature.auth.SessionState
 import com.example.recycle.feature.auth.SplashScreen
 import com.example.recycle.feature.droppoint.DropPointDetailScreen
 import com.example.recycle.feature.droppoint.DropPointFormScreen
-import com.example.recycle.feature.droppoint.DropPointListScreen
 import com.example.recycle.ui.components.ScreenWithStatusBar
 import com.example.recycle.feature.education.EducationViewModel
 
@@ -97,23 +96,14 @@ fun AppNavGraph(
                     MainScreen(
                         session = session,
                         onLogout = authViewModel::logout,
-                        onOpenDropPoints = { navController.navigate(Routes.dropPoints) },
+                        onDropPointClick = { dropPoint ->
+                            dropPoint.id?.let { navController.navigate(Routes.dropPointDetail(it)) }
+                        },
+                        onAddDropPoint = { navController.navigate(Routes.dropPointForm) },
                         educationViewModel = educationViewModel
                     )
                 }
             }
-        }
-
-        composable(route = Routes.dropPoints){
-            RedirectWhenLoggedOut(sessionState, navController)
-            DropPointListScreen(
-                isPengelola = isPengelola,
-                onDropPointClick = { dropPoint ->
-                    dropPoint.id?.let { navController.navigate(Routes.dropPointDetail(it)) }
-                },
-                onNavigateToAdd = {navController.navigate((Routes.dropPointForm))
-                }
-            )
         }
 
         composable(

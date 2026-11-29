@@ -19,13 +19,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.AddLocationAlt
+import androidx.compose.material.icons.outlined.LocationOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -35,19 +35,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.recycle.core.data.model.DropPoint
 import com.example.recycle.core.data.remote.SupabaseProvider
 import com.example.recycle.feature.droppoint.components.DropPointItemCard
+import com.example.recycle.ui.components.EmptyView
+import com.example.recycle.ui.components.ErrorView
 import com.example.recycle.ui.theme.BackgroundLight
 import com.example.recycle.ui.theme.Dimens
 import com.example.recycle.ui.theme.Primary800
 import com.example.recycle.ui.theme.TextSecondary
-import com.example.recycle.ui.components.BottomNavTab
-import com.example.recycle.ui.components.ReCycleBottomBar
 
 private val categories = listOf("Buka sekarang", "Plastik", "Kertas", "Logam", "Kaca")
 
@@ -57,7 +56,7 @@ private val categories = listOf("Buka sekarang", "Plastik", "Kertas", "Logam", "
 fun DropPointListScreen(
     onNavigateToAdd: () -> Unit = {},
     isPengelola: Boolean = false,
-    onTabSelected: (BottomNavTab) -> Unit = {},
+    modifier: Modifier = Modifier,
     viewModel: DropPointViewModel = viewModel(
         factory = DropPointViewModel.provideFactory(
             DropPointRepository(SupabaseProvider.dropPointService)
@@ -71,6 +70,7 @@ fun DropPointListScreen(
         selectedCategory = viewModel.selectedCategory,
         isLoading = viewModel.isLoading,
         isPengelola = isPengelola,
+        modifier = modifier,
         errorMessage = viewModel.errorMessage,
         onSearchQueryChange = viewModel::onSearchQueryChange,
         onCategorySelected = viewModel::onCategorySelected,
@@ -78,8 +78,7 @@ fun DropPointListScreen(
         distanceOf = viewModel::hitungJarakKm,
         isOpen = { viewModel.isSedangBuka(it.operatingHours) },
         onDropPointClick = onDropPointClick,
-        onAddClick = onNavigateToAdd,
-        onTabSelected = onTabSelected
+        onAddClick = onNavigateToAdd
     )
 }
 
@@ -91,6 +90,8 @@ fun DropPointListContent(
     selectedCategory: String,
     isLoading: Boolean,
     isPengelola: Boolean = false,
+    isOffline: Boolean = false,
+    modifier: Modifier = Modifier,
     errorMessage: String?,
     onSearchQueryChange: (String) -> Unit,
     onCategorySelected: (String) -> Unit,
@@ -98,17 +99,11 @@ fun DropPointListContent(
     distanceOf: (DropPoint) -> Double?,
     isOpen: (DropPoint) -> Boolean,
     onDropPointClick: (DropPoint) -> Unit,
-    onAddClick: () -> Unit = {},
-    onTabSelected: (BottomNavTab) -> Unit
+    onAddClick: () -> Unit = {}
 ) {
     Scaffold(
+        modifier = modifier,
         containerColor = Color.White,
-        bottomBar = {
-            ReCycleBottomBar(
-                currentTab = BottomNavTab.LOKASI,
-                onTabSelected = onTabSelected
-            )
-        },
         floatingActionButton = {
             if (isPengelola) {
                 ExtendedFloatingActionButton(
@@ -217,32 +212,25 @@ fun DropPointListContent(
                         }
 
                         errorMessage != null && daftarLokasi.isEmpty() -> {
-                            Column(
-                                modifier = Modifier
-                                    .align(Alignment.Center)
-                                    .padding(Dimens.Space6),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Text(
-                                    errorMessage,
-                                    color = TextSecondary,
-                                    textAlign = TextAlign.Center
-                                )
-                                Spacer(Modifier.height(Dimens.Space3))
-                                OutlinedButton(onClick = onRetry) { Text("Coba lagi") }
-                            }
+                            ErrorView(
+                                title = "Gagal memuat data",
+                                message = errorMessage,
+                                onRetry = onRetry,
+                                modifier = Modifier.align(Alignment.Center)
+                            )
                         }
 
                         daftarLokasi.isEmpty() -> {
-                            Text(
-                                text = if (searchQuery.isBlank() && selectedCategory.isBlank())
-                                    "Belum ada lokasi bank sampah."
-                                else
-                                    "Tidak ada lokasi yang cocok.",
-                                color = TextSecondary,
-                                modifier = Modifier
-                                    .align(Alignment.Center)
-                                    .padding(Dimens.Space6)
+                            val hasActiveFilter = searchQuery.isNotBlank() || selectedCategory.isNotBlank()
+                            EmptyView(
+                                title = if (hasActiveFilter) "Lokasi tidak ditemukan" else "Belum ada lokasi",
+                                message = if (hasActiveFilter) {
+                                    "Coba ubah kata kunci atau filter untuk melihat lokasi lain."
+                                } else {
+                                    "Belum ada bank sampah terdaftar di sekitar Anda."
+                                },
+                                icon = Icons.Outlined.LocationOff,
+                                modifier = Modifier.align(Alignment.Center)
                             )
                         }
 
@@ -300,7 +288,6 @@ fun PreviewDropPointList(){
         distanceOf = { 1.2 },
         isOpen = { it.id == "dp-2" },
         onDropPointClick = {},
-        onAddClick = {},
-        onTabSelected = {}
+        onAddClick = {}
     )
 }
