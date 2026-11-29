@@ -21,13 +21,15 @@ import com.example.recycle.feature.droppoint.DropPointDetailScreen
 import com.example.recycle.feature.droppoint.DropPointFormScreen
 import com.example.recycle.feature.droppoint.DropPointListScreen
 import com.example.recycle.ui.components.ScreenWithStatusBar
+import com.example.recycle.feature.education.EducationViewModel
 
 
 // Pemilik: Bersama
 // NavHost: Splash, Auth, Main, dan layar detail/form.
 @Composable
 fun AppNavGraph(
-    authViewModel: AuthViewModel = viewModel()
+    authViewModel: AuthViewModel = viewModel(),
+    educationViewModel: EducationViewModel = viewModel()
 ){
     val navController = rememberNavController()
     val sessionState by authViewModel.sessionState.collectAsState()
@@ -95,7 +97,8 @@ fun AppNavGraph(
                     MainScreen(
                         session = session,
                         onLogout = authViewModel::logout,
-                        onOpenDropPoints = { navController.navigate(Routes.dropPoints) }
+                        onOpenDropPoints = { navController.navigate(Routes.dropPoints) },
+                        educationViewModel = educationViewModel
                     )
                 }
             }
@@ -165,6 +168,8 @@ private fun RedirectWhenLoggedOut(sessionState: SessionState, navController: Nav
         }
     }
 }
+
+
 
 /** Ke Main dan hapus Login/Register dari back stack agar tombol Back tidak kembali ke sana. */
 private fun NavHostController.goToMain() {

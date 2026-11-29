@@ -24,8 +24,10 @@ class MainActivity : ComponentActivity() {
         setContent {
             ReCycleTheme {
                 AppNavGraph()
+                //com.example.recycle.feature.education.EducationNavGraph()
             }
         }
     }
 }
+
 
