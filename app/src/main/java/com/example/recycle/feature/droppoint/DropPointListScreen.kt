@@ -1,5 +1,7 @@
 package com.example.recycle.feature.droppoint
 
+import android.Manifest
+import android.content.pm.PackageManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,6 +33,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -38,8 +42,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import com.example.recycle.core.data.model.DropPoint
 import com.example.recycle.core.data.remote.SupabaseProvider
+import com.example.recycle.core.util.getCurrentLocation
 import com.example.recycle.feature.droppoint.components.DropPointItemCard
 import com.example.recycle.ui.components.EmptyView
 import com.example.recycle.ui.components.ErrorView
@@ -47,6 +55,8 @@ import com.example.recycle.ui.theme.BackgroundLight
 import com.example.recycle.ui.theme.Dimens
 import com.example.recycle.ui.theme.Primary800
 import com.example.recycle.ui.theme.TextSecondary
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
 
 private val categories = listOf("Buka sekarang", "Plastik", "Kertas", "Logam", "Kaca")
 
@@ -64,6 +74,40 @@ fun DropPointListScreen(
     ),
     onDropPointClick: (DropPoint) -> Unit = {}
 ){
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val fetchCurrentLocation: () -> Unit = {
+        coroutineScope.launch {
+            val location = runCatching { getCurrentLocation(context) }.getOrNull()
+            if (location != null) {
+                viewModel.updateUserLocation(location.latitude, location.longitude)
+            } else {
+                viewModel.clearUserLocation()
+            }
+        }
+    }
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) fetchCurrentLocation() else viewModel.clearUserLocation()
+    }
+
+    LaunchedEffect(viewModel) {
+        val hasLocationPermission = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+
+        when {
+            hasLocationPermission -> fetchCurrentLocation()
+            !viewModel.hasAttemptedLocationPermission -> {
+                viewModel.markLocationPermissionAttempted()
+                locationPermissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+            }
+            else -> viewModel.clearUserLocation()
+        }
+    }
+
     DropPointListContent(
         daftarLokasi = viewModel.daftarLokasi,
         searchQuery = viewModel.searchQuery,
