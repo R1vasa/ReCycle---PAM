@@ -62,6 +62,7 @@ import com.example.recycle.ui.theme.TextPrimary
 import com.example.recycle.ui.theme.TextSecondary
 import com.example.recycle.ui.theme.WarmCream
 import com.example.recycle.ui.theme.WarningSurface
+import com.example.recycle.ui.components.ErrorView
 
 // Model data ringkasan untuk katalog dan pengajuan aktif
 data class CatalogItemSummary(
@@ -93,6 +94,8 @@ fun HomeScreen(
     activePickup: ActivePickupSummary? = ActivePickupSummary(),
     educationTips: List<EducationTip>,
     catalogItems: List<CatalogItemSummary>,
+    isOffline: Boolean = false,
+    onRetry: () -> Unit = {},
     onNotificationClick: () -> Unit = {},
     onAjukanJemputClick: () -> Unit = {},
     onPricesClick: () -> Unit = {},
@@ -123,58 +126,68 @@ fun HomeScreen(
             )
         }
 
-        // 2. Kartu Hijau: Total Setoran Selesai & Estimasi Pendapatan
-        item {
-            ImpactMetricCard(
-                totalCompletedPickups = totalCompletedPickups,
-                weightFormatted = totalWeightFormatted,
-                incomeFormatted = totalEstimatedIncome
-            )
-        }
-
-        // 3. Banner CTA: "Sampah menumpuk di rumah? Ajukan Jemput"
-        item {
-            PickupCtaBanner(
-                onAjukanJemputClick = onAjukanJemputClick
-            )
-        }
-
-        // 4. Baris 4 Shortcut Menu (Harga Sampah, Lokasi, Edukasi, Riwayat)
-        item {
-            ShortcutActionsRow(
-                onPricesClick = onPricesClick,
-                onLocationClick = onLocationClick,
-                onEducationClick = onEducationClick,
-                onHistoryClick = onHistoryClick
-            )
-        }
-
-        // 5. Section: Pengajuan aktif
-        if (activePickup != null) {
+        if (isOffline) {
             item {
-                ActivePickupSection(
-                    pickup = activePickup,
-                    onHistoryClick = onHistoryClick,
-                    onPickupClick = { onActivePickupClick(activePickup) }
+                ErrorView(
+                    title = "Gagal memuat data",
+                    message = "Data belum dapat dimuat. Periksa koneksi lalu coba lagi.",
+                    onRetry = onRetry
                 )
             }
-        }
+        } else {
+            // 2. Kartu Hijau: Total Setoran Selesai & Estimasi Pendapatan
+            item {
+                ImpactMetricCard(
+                    totalCompletedPickups = totalCompletedPickups,
+                    weightFormatted = totalWeightFormatted,
+                    incomeFormatted = totalEstimatedIncome
+                )
+            }
 
-        // 6. Section: Sorotan Edukasi (LazyRow Horizontal)
-        item {
-            EducationHighlightSection(
-                tips = educationTips,
-                onSeeAllClick = onSeeAllEducationClick,
-                onTipClick = onEducationItemClick
+            // 3. Banner CTA: "Sampah menumpuk di rumah? Ajukan Jemput"
+            item {
+                PickupCtaBanner(
+                    onAjukanJemputClick = onAjukanJemputClick
+                )
+            }
+
+            // 4. Baris 4 Shortcut Menu (Harga Sampah, Lokasi, Edukasi, Riwayat)
+            item {
+                ShortcutActionsRow(
+                    onPricesClick = onPricesClick,
+                    onLocationClick = onLocationClick,
+                    onEducationClick = onEducationClick,
+                    onHistoryClick = onHistoryClick
+                )
+            }
+
+            // 5. Section: Pengajuan aktif
+            if (activePickup != null) {
+                item {
+                    ActivePickupSection(
+                        pickup = activePickup,
+                        onHistoryClick = onHistoryClick,
+                        onPickupClick = { onActivePickupClick(activePickup) }
+                    )
+                }
+            }
+
+            // 6. Section: Sorotan Edukasi (LazyRow Horizontal)
+            item {
+                EducationHighlightSection(
+                    tips = educationTips,
+                    onSeeAllClick = onSeeAllEducationClick,
+                    onTipClick = onEducationItemClick
+                )
+            }
+
+            // 7. Section: Harga Sampah Terkini (Grid 2 Kolom)
+            catalogGridSection(
+                items = catalogItems,
+                onSeeAllClick = onSeeAllCatalogClick,
+                onItemClick = onCatalogItemClick
             )
         }
-
-        // 7. Section: Harga Sampah Terkini (Grid 2 Kolom)
-        catalogGridSection(
-            items = catalogItems,
-            onSeeAllClick = onSeeAllCatalogClick,
-            onItemClick = onCatalogItemClick
-        )
     }
 }
 
