@@ -1,8 +1,6 @@
 package com.example.recycle.feature.education
 
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -11,10 +9,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.recycle.core.data.model.EducationTip
 import com.example.recycle.core.data.model.QuickSortItem
-import kotlinx.coroutines.Dispatchers
+import com.example.recycle.core.util.ImageCompressor
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.io.ByteArrayOutputStream
 
 // Pemilik: Anggota 4
 class EducationViewModel(
@@ -151,21 +147,26 @@ class EducationViewModel(
             var finalImageUrl = existingImageUrl
 
             if (selectedImageUri != null) {
-                val compressedBytes = compressImageUri(context, selectedImageUri)
+                android.util.Log.d("EducationVM", "Mulai kompresi gambar: $selectedImageUri")
+                val compressedBytes = ImageCompressor.compressFromUri(context, selectedImageUri)
                 if (compressedBytes == null) {
                     isSubmitting = false
-                    errorMessage = "Gagal memproses gambar."
+                    errorMessage = "Gagal memproses gambar. Pastikan file gambar dapat dibaca."
+                    android.util.Log.e("EducationVM", "ImageCompressor mengembalikan null untuk URI $selectedImageUri")
                     return@launch
                 }
 
+                android.util.Log.d("EducationVM", "Kompresi berhasil (${compressedBytes.size} bytes). Mengunggah ke Cloud Storage...")
                 val uploadResult = repository.uploadCoverImage(compressedBytes)
                 if (uploadResult.isFailure) {
                     val reason = uploadResult.exceptionOrNull()?.message ?: "Gagal mengunggah gambar sampul."
                     isSubmitting = false
                     errorMessage = reason
+                    android.util.Log.e("EducationVM", "Gagal upload gambar ke Storage: $reason", uploadResult.exceptionOrNull())
                     return@launch
                 }
                 finalImageUrl = uploadResult.getOrNull()
+                android.util.Log.d("EducationVM", "Upload berhasil: $finalImageUrl")
             }
 
             val result = if (articleId == null) {
@@ -207,27 +208,4 @@ class EducationViewModel(
         errorMessage = null
         successMessage = null
     }
-
-    private suspend fun compressImageUri(context: Context, uri: Uri): ByteArray? =
-        withContext(Dispatchers.IO) {
-            try {
-                val inputStream = context.contentResolver.openInputStream(uri) ?: return@withContext null
-                val bitmap = BitmapFactory.decodeStream(inputStream)
-                inputStream.close()
-                if (bitmap == null) return@withContext null
-
-                val outputStream = ByteArrayOutputStream()
-                var quality = 85
-                bitmap.compress(Bitmap.CompressFormat.JPEG, quality, outputStream)
-
-                while (outputStream.toByteArray().size > 1_500_000 && quality > 30) {
-                    outputStream.reset()
-                    quality -= 15
-                    bitmap.compress(Bitmap.CompressFormat.JPEG, quality, outputStream)
-                }
-                outputStream.toByteArray()
-            } catch (_: Exception) {
-                null
-            }
-        }
 }
