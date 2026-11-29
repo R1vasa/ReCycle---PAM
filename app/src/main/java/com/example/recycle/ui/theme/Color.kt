@@ -24,3 +24,7 @@ val PureWhite = Color(0xFFFFFFFF) // Latar card atau teks di atas hijau gelap
 val OutlineLight = Color(0xFFE0E3DD) // Border input dan pemisah
 val TextPrimary = Color(0xFF1A1C19) // Teks utama
 val TextSecondary = Color(0xFF43483F) // Teks pendukung / metadata
+
+// Design System Aliases untuk Edukasi & Fitur
+val OutlineColor = OutlineLight
+val ScreenBackground = BackgroundLight

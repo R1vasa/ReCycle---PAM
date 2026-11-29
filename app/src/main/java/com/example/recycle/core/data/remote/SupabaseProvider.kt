@@ -25,7 +25,7 @@ class ApiKeyInterceptor(
             val token = if (useUserToken) SessionManager.accessToken ?: apiKey else apiKey
             requestBuilder.header("Authorization", "Bearer $token")
         }
-        if (useUserToken) {
+        if (useUserToken && !originalRequest.url.encodedPath.contains("/storage/v1/")) {
             requestBuilder.header("Prefer", "return=representation")
         }
         return chain.proceed(requestBuilder.build())
