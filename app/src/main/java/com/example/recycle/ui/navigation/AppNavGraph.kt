@@ -19,6 +19,9 @@ import com.example.recycle.feature.auth.SessionState
 import com.example.recycle.feature.auth.SplashScreen
 import com.example.recycle.feature.droppoint.DropPointDetailScreen
 import com.example.recycle.feature.droppoint.DropPointFormScreen
+import com.example.recycle.feature.droppoint.DropPointRepository
+import com.example.recycle.feature.droppoint.DropPointViewModel
+import com.example.recycle.core.data.remote.SupabaseProvider
 import com.example.recycle.ui.components.ScreenWithStatusBar
 import com.example.recycle.feature.education.EducationViewModel
 
@@ -31,6 +34,11 @@ fun AppNavGraph(
     educationViewModel: EducationViewModel = viewModel()
 ){
     val navController = rememberNavController()
+    val dropPointViewModel: DropPointViewModel = viewModel(
+        factory = DropPointViewModel.provideFactory(
+            DropPointRepository(SupabaseProvider.dropPointService)
+        )
+    )
     val sessionState by authViewModel.sessionState.collectAsState()
     val authState by authViewModel.authState.collectAsState()
     val isPengelola = (sessionState as? SessionState.LoggedIn)?.role == Profile.ROLE_PENGELOLA
@@ -100,6 +108,7 @@ fun AppNavGraph(
                             dropPoint.id?.let { navController.navigate(Routes.dropPointDetail(it)) }
                         },
                         onAddDropPoint = { navController.navigate(Routes.dropPointForm) },
+                        dropPointViewModel = dropPointViewModel,
                         educationViewModel = educationViewModel
                     )
                 }
@@ -115,6 +124,7 @@ fun AppNavGraph(
             ScreenWithStatusBar {
                 DropPointDetailScreen(
                     dropPointId = dropPointId,
+                    viewModel = dropPointViewModel,
                     isPengelola = isPengelola,
                     onNavigateBack = { navController.popBackStack() },
                     onNavigateToEdit = { id ->
@@ -139,6 +149,7 @@ fun AppNavGraph(
             ScreenWithStatusBar {
                 DropPointFormScreen(
                     dropPointId = editId,
+                    viewModel = dropPointViewModel,
                     onNavigateBack = { navController.popBackStack() },
                     onSaveSuccess = { navController.popBackStack() }
                 )

@@ -1,5 +1,7 @@
 package com.example.recycle.feature.droppoint
 
+import android.Manifest
+import android.content.pm.PackageManager
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -57,6 +59,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -72,16 +75,23 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.recycle.core.data.model.DropPoint
 import com.example.recycle.core.data.remote.SupabaseProvider
 import com.example.recycle.core.util.UiState
+import com.example.recycle.core.util.getCurrentLocation
 import com.example.recycle.ui.theme.Dimens
+import com.example.recycle.ui.theme.ErrorRed
 import com.example.recycle.ui.theme.OutlineLight
 import com.example.recycle.ui.theme.Primary800
 import com.example.recycle.ui.theme.ReCycleTheme
 import com.example.recycle.ui.theme.TextPrimary
 import com.example.recycle.ui.theme.TextSecondary
+import kotlinx.coroutines.launch
 
 // Pemilik: Anggota 2
 // Form tambah/edit lokasi (Pengelola).
@@ -115,6 +125,51 @@ fun DropPointFormScreen(
     )
 ){
     val saveState = viewModel.saveState
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    var locationCoordinates by remember { mutableStateOf<Pair<Double, Double>?>(null) }
+    var locationMessage by remember { mutableStateOf<String?>(null) }
+    var isGettingLocation by remember { mutableStateOf(false) }
+
+    val fetchCurrentLocation: () -> Unit = {
+        coroutineScope.launch {
+            isGettingLocation = true
+            locationMessage = null
+            try {
+                val location = getCurrentLocation(context)
+                if (location == null) {
+                    locationMessage = "Lokasi saat ini tidak tersedia. Coba lagi atau isi koordinat manual."
+                } else {
+                    locationCoordinates = location.latitude to location.longitude
+                    viewModel.updateUserLocation(location.latitude, location.longitude)
+                    locationMessage = "Koordinat berhasil diisi."
+                }
+            } catch (_: SecurityException) {
+                locationMessage = "Izin lokasi diperlukan untuk mengambil koordinat."
+            } catch (_: Exception) {
+                locationMessage = "Tidak dapat mengambil lokasi. Isi koordinat secara manual."
+            } finally {
+                isGettingLocation = false
+            }
+        }
+    }
+
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) fetchCurrentLocation()
+        else locationMessage = "Izin lokasi ditolak. Isi koordinat secara manual."
+    }
+
+    val onUseCurrentLocation: () -> Unit = {
+        val permissionGranted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+
+        if (permissionGranted) fetchCurrentLocation()
+        else locationPermissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+    }
 
     // Ambil data lama jika dalam mode edit
     val existingDropPoint = remember(dropPointId, viewModel.daftarLokasi) {
@@ -134,6 +189,10 @@ fun DropPointFormScreen(
         initialDropPoint = existingDropPoint,
         isLoading = saveState is UiState.Loading,
         errorMessage = (saveState as? UiState.Error)?.message,
+        locationCoordinates = locationCoordinates,
+        locationMessage = locationMessage,
+        isGettingLocation = isGettingLocation,
+        onUseCurrentLocation = onUseCurrentLocation,
         onBackClick = onNavigateBack,
         onSaveClick = { dropPointData ->
             if (dropPointId != null) {
@@ -153,6 +212,10 @@ fun DropPointFormContent(
     initialDropPoint: DropPoint? = null,
     isLoading: Boolean = false,
     errorMessage: String? = null,
+    locationCoordinates: Pair<Double, Double>? = null,
+    locationMessage: String? = null,
+    isGettingLocation: Boolean = false,
+    onUseCurrentLocation: () -> Unit = {},
     onBackClick: () -> Unit = {},
     onSaveClick: (DropPoint) -> Unit = {}
 ) {
@@ -208,6 +271,21 @@ fun DropPointFormContent(
     var alamatLengkap by remember(initialDropPoint) { mutableStateOf(initialAlamat) }
     var kecamatan by remember(initialDropPoint) { mutableStateOf(initialKecamatan) }
     var nomorTelepon by remember(initialDropPoint) { mutableStateOf(initialDropPoint?.contactPhone.orEmpty()) }
+    var latitudeText by remember(initialDropPoint) {
+        mutableStateOf(initialDropPoint?.latitude?.toString().orEmpty())
+    }
+    var longitudeText by remember(initialDropPoint) {
+        mutableStateOf(initialDropPoint?.longitude?.toString().orEmpty())
+    }
+    var coordinateError by remember(initialDropPoint) { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(locationCoordinates) {
+        locationCoordinates?.let { (latitude, longitude) ->
+            latitudeText = latitude.toString()
+            longitudeText = longitude.toString()
+            coordinateError = null
+        }
+    }
 
     val selectedHari = remember(initialDropPoint) {
         mutableStateListOf<String>().apply { addAll(initialHari) }
@@ -292,6 +370,18 @@ fun DropPointFormContent(
                                     return@Button
                                 }
 
+                                val latitude = latitudeText.trim().replace(',', '.').toDoubleOrNull()
+                                val longitude = longitudeText.trim().replace(',', '.').toDoubleOrNull()
+                                if (latitude == null || longitude == null) {
+                                    coordinateError = "Masukkan latitude dan longitude, atau gunakan lokasi saat ini."
+                                    return@Button
+                                }
+                                if (latitude !in -90.0..90.0 || longitude !in -180.0..180.0) {
+                                    coordinateError = "Koordinat di luar rentang yang valid."
+                                    return@Button
+                                }
+                                coordinateError = null
+
                                 val dropPointData = DropPoint(
                                     id = initialDropPoint?.id,
                                     name = namaLokasi,
@@ -299,8 +389,8 @@ fun DropPointFormContent(
                                     operatingHours = operatingHours,
                                     acceptedWaste = acceptedWaste,
                                     contactPhone = nomorTelepon,
-                                    latitude = initialDropPoint?.latitude,
-                                    longitude = initialDropPoint?.longitude
+                                    latitude = latitude,
+                                    longitude = longitude
                                 )
                                 onSaveClick(dropPointData)
                             },
@@ -379,7 +469,73 @@ fun DropPointFormContent(
                 keyboardType = KeyboardType.Phone
             )
 
-            // 5. Hari Operasional
+            // 5. Koordinat lokasi
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionLabel(text = "Koordinat lokasi")
+                OutlinedButton(
+                    onClick = onUseCurrentLocation,
+                    enabled = !isGettingLocation,
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(50),
+                    border = BorderStroke(1.dp, OutlineLight)
+                ) {
+                    if (isGettingLocation) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = Primary800
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Outlined.LocationOn,
+                            contentDescription = null,
+                            tint = Primary800,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text("Gunakan lokasi saat ini", color = Primary800)
+                }
+
+                locationMessage?.let { message ->
+                    Text(
+                        text = message,
+                        color = if (message.startsWith("Koordinat")) Primary800 else ErrorRed,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    CustomFormTextField(
+                        value = latitudeText,
+                        onValueChange = {
+                            latitudeText = it
+                            coordinateError = null
+                        },
+                        label = "Latitude",
+                        icon = Icons.Outlined.Map,
+                        keyboardType = KeyboardType.Decimal,
+                        modifier = Modifier.weight(1f)
+                    )
+                    CustomFormTextField(
+                        value = longitudeText,
+                        onValueChange = {
+                            longitudeText = it
+                            coordinateError = null
+                        },
+                        label = "Longitude",
+                        icon = Icons.Outlined.Map,
+                        keyboardType = KeyboardType.Decimal,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                coordinateError?.let { error ->
+                    Text(error, color = ErrorRed, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+
+            // 6. Hari Operasional
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SectionLabel(text = "Hari operasional")
 
@@ -438,7 +594,7 @@ fun DropPointFormContent(
                 }
             }
 
-            // 6. Sampah yang Diterima
+            // 7. Sampah yang Diterima
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SectionLabel(text = "Sampah yang diterima")
 
@@ -492,7 +648,8 @@ private fun CustomFormTextField(
     onValueChange: (String) -> Unit,
     label: String,
     icon: ImageVector,
-    keyboardType: KeyboardType = KeyboardType.Text
+    keyboardType: KeyboardType = KeyboardType.Text,
+    modifier: Modifier = Modifier
 ) {
     OutlinedTextField(
         value = value,
@@ -526,7 +683,7 @@ private fun CustomFormTextField(
             focusedContainerColor = Color.White,
             unfocusedContainerColor = Color.White
         ),
-        modifier = Modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth()
     )
 }
 

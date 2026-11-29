@@ -1,6 +1,5 @@
 package com.example.recycle.feature.droppoint
 
-import android.location.Location
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -10,10 +9,12 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.recycle.core.data.model.DropPoint
+import com.example.recycle.core.util.distanceInKilometers
 import com.example.recycle.core.util.UiState
 import com.example.recycle.feature.droppoint.DropPointRepository
 import kotlinx.coroutines.launch
 import java.util.Calendar
+import java.util.Locale
 
 class DropPointViewModel(
     private val repository: DropPointRepository
@@ -37,6 +38,9 @@ class DropPointViewModel(
     var userLatitude by mutableStateOf<Double?>(null)
         private set
     var userLongitude by mutableStateOf<Double?>(null)
+        private set
+
+    var hasAttemptedLocationPermission by mutableStateOf(false)
         private set
 
     var saveState by mutableStateOf<UiState<DropPoint>>(UiState.Idle)
@@ -78,6 +82,16 @@ class DropPointViewModel(
         terapkanFilterDanUrutkan()
     }
 
+    fun clearUserLocation() {
+        userLatitude = null
+        userLongitude = null
+        terapkanFilterDanUrutkan()
+    }
+
+    fun markLocationPermissionAttempted() {
+        hasAttemptedLocationPermission = true
+    }
+
     fun onSearchQueryChange(query: String) {
         searchQuery = query
         terapkanFilterDanUrutkan()
@@ -107,9 +121,12 @@ class DropPointViewModel(
 
         // 3. Urutkan berdasarkan jarak terdekat jika koordinat user tersedia
         daftarLokasi = if (userLatitude != null && userLongitude != null) {
-            filtered.sortedBy { hitungJarakKm(it) ?: Double.MAX_VALUE }
+            filtered.sortedWith(
+                compareBy<DropPoint> { hitungJarakKm(it) ?: Double.POSITIVE_INFINITY }
+                    .thenBy { it.name.lowercase(Locale.ROOT) }
+            )
         } else {
-            filtered
+            filtered.sortedBy { it.name.lowercase(Locale.ROOT) }
         }
     }
 
@@ -120,9 +137,7 @@ class DropPointViewModel(
         val dLat = dropPoint.latitude ?: return null
         val dLng = dropPoint.longitude ?: return null
 
-        val hasil = FloatArray(1)
-        Location.distanceBetween(uLat, uLng, dLat, dLng, hasil)
-        return (hasil[0] / 1000.0) // Konversi meter ke kilometer
+        return distanceInKilometers(uLat, uLng, dLat, dLng)
     }
 
     // Fungsi pembantu sederhana untuk mengecek jam operasional (format misal: "08.00–15.00" atau "08:00-17:00")

@@ -39,6 +39,7 @@ import com.example.recycle.core.data.model.DropPoint
 import com.example.recycle.core.util.rememberHasInternetConnection
 import com.example.recycle.feature.auth.SessionState
 import com.example.recycle.feature.droppoint.DropPointListScreen
+import com.example.recycle.feature.droppoint.DropPointViewModel
 import com.example.recycle.feature.education.EducationNavGraph
 import com.example.recycle.feature.education.EducationViewModel
 import com.example.recycle.feature.home.CatalogItemSummary
@@ -55,6 +56,7 @@ fun MainScreen(
     onLogout: () -> Unit,
     onDropPointClick: (DropPoint) -> Unit = {},
     onAddDropPoint: () -> Unit = {},
+    dropPointViewModel: DropPointViewModel,
     educationViewModel: EducationViewModel = viewModel()
 ) {
     val hasInternetConnection = rememberHasInternetConnection()
@@ -72,6 +74,7 @@ fun MainScreen(
         onLogout = onLogout,
         onDropPointClick = onDropPointClick,
         onAddDropPoint = onAddDropPoint,
+        dropPointViewModel = dropPointViewModel,
         isOffline = !hasInternetConnection,
         onRetry = educationViewModel::loadTips,
         educationViewModel = educationViewModel
@@ -85,6 +88,7 @@ private fun MainScreenContent(
     onLogout: () -> Unit,
     onDropPointClick: (DropPoint) -> Unit = {},
     onAddDropPoint: () -> Unit = {},
+    dropPointViewModel: DropPointViewModel? = null,
     isOffline: Boolean = false,
     onRetry: () -> Unit = {},
     educationViewModel: EducationViewModel = viewModel()
@@ -260,12 +264,15 @@ private fun MainScreenContent(
                     }
                 }
 
-                2 -> DropPointListScreen(
-                    isPengelola = session.isPengelola,
-                    onDropPointClick = onDropPointClick,
-                    onNavigateToAdd = onAddDropPoint,
-                    modifier = Modifier.padding(innerPadding)
-                )
+                2 -> dropPointViewModel?.let { sharedDropPointViewModel ->
+                    DropPointListScreen(
+                        isPengelola = session.isPengelola,
+                        viewModel = sharedDropPointViewModel,
+                        onDropPointClick = onDropPointClick,
+                        onNavigateToAdd = onAddDropPoint,
+                        modifier = Modifier.padding(innerPadding)
+                    )
+                }
 
                 3 -> {
                     Column(
